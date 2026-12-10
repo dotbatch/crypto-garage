@@ -6,4 +6,5 @@ weight = 20
 [extra]
 standards = ["FIPS 203"]
 status = "planned"
+code = "apps/ml-kem"
 +++
