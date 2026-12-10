@@ -11,3 +11,8 @@ publish = false
 getrandom = "0.4.3"
 ml-kem = { version = "0.3.7", features = ["getrandom", "zeroize"] }
 zeroize = "1.9.1"
+
+[dev-dependencies]
+# `hazmat` documents `encapsulate_deterministic`, used only by the known-answer tests.
+ml-kem = { version = "0.3.7", features = ["hazmat"] }
+vectors = { path = "../../vectors" }
