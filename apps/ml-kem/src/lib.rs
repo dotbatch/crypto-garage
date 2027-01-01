@@ -8,6 +8,9 @@ use ml_kem::array::sizes::{U32, U64};
 use ml_kem::{Decapsulate, Encapsulate, FromSeed, Kem, Key, KeyExport, TryKeyInit};
 use zeroize::Zeroizing;
 
+#[cfg(test)]
+mod known_answers;
+
 /// A decapsulation key is stored as its 64-byte seed `d || z` (FIPS 203 section 7.1), the same
 /// size for every parameter set. The expanded form is derived from it when needed.
 pub const SEED_LEN: usize = 64;
@@ -129,10 +132,14 @@ fn encapsulation_key<K: FromSeed<SeedSize = U64>>(seed: &[u8; SEED_LEN]) -> Vec<
     ek.to_bytes().to_vec()
 }
 
-fn encapsulate_with<K: Kem<SharedKeySize = U32>>(ek: &[u8]) -> Result<Encapsulated, Error> {
+/// Checks the length, then runs the FIPS 203 section 7.2 modulus check.
+fn parse_encapsulation_key<K: Kem>(ek: &[u8]) -> Result<K::EncapsulationKey, Error> {
     let ek = Key::<K::EncapsulationKey>::try_from(ek).map_err(|_| Error::EncapsulationKey)?;
-    let ek = K::EncapsulationKey::new(&ek).map_err(|_| Error::EncapsulationKey)?;
-    let (ciphertext, shared_key) = ek.encapsulate();
+    K::EncapsulationKey::new(&ek).map_err(|_| Error::EncapsulationKey)
+}
+
+fn encapsulate_with<K: Kem<SharedKeySize = U32>>(ek: &[u8]) -> Result<Encapsulated, Error> {
+    let (ciphertext, shared_key) = parse_encapsulation_key::<K>(ek)?.encapsulate();
     Ok(Encapsulated {
         ciphertext: ciphertext.to_vec(),
         shared_key: Zeroizing::new(shared_key.into()),

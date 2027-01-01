@@ -13,7 +13,7 @@ encapsulation and decapsulation for all three parameter sets, and the sizes each
 
 | Primitive | Standard | Library | Vectors |
 |---|---|---|---|
-| ML-KEM-512, ML-KEM-768, ML-KEM-1024 | FIPS 203 (August 2024) | `ml-kem` 0.3.7 (RustCrypto) | ACVP `ML-KEM-keyGen-FIPS203` and `ML-KEM-encapDecap-FIPS203`: planned in FAM-51 |
+| ML-KEM-512, ML-KEM-768, ML-KEM-1024 | FIPS 203 (August 2024) | `ml-kem` 0.3.7 (RustCrypto) | ACVP `ML-KEM-keyGen-FIPS203` and `ML-KEM-encapDecap-FIPS203`, every case |
 | Randomness | OS CSPRNG | `getrandom` 0.4.3 | n/a |
 
 Sizes in bytes (FIPS 203, table 3). The shared key is 32 bytes for every set:
@@ -36,7 +36,7 @@ build, and targeting `wasm32-unknown-unknown` means cross-compiling that C. The 
 (FAM-53) needs that target. `ml-kem` is pure Rust with no `unsafe` code, builds for Wasm the same
 way the AEAD crates do (with `getrandom`'s `wasm_js` backend), and comes from the same project as
 the AEAD ciphers here. It is not FIPS validated, which doesn't matter for a demo. The
-known-answer tests in FAM-51 check it against NIST's vectors.
+known-answer tests in `src/known_answers.rs` check it against every case of NIST's ACVP vectors.
 
 ## Threat model
 
@@ -67,8 +67,11 @@ cargo clippy -p ml-kem-demo --all-targets -- -D warnings
   sides end up with different keys, and the first message authenticated with the shared key
   fails. `tampered_ciphertext_or_wrong_key_gives_a_different_key` in `tests/round_trip.rs` flips
   bits at the start, middle and end of the ciphertext, and also decapsulates with the wrong key.
+  `decapsulation_with_implicit_rejection` in `src/known_answers.rs` checks that NIST's modified
+  ciphertexts give exactly the expected rejection key, not an error.
 - **Malformed encapsulation key:** a key whose 12-bit coefficients aren't all below q = 3329 is
-  rejected (`unreduced_encapsulation_key_is_rejected`).
+  rejected (`unreduced_encapsulation_key_is_rejected`, and NIST's cases in
+  `encapsulation_key_check`).
 - **Wrong lengths or mixed parameter sets:** rejected with an error
   (`wrong_lengths_are_rejected`, `parameter_sets_do_not_mix`).
 - **Reused encapsulation randomness:** the 32-byte message `m` that encapsulation encrypts
@@ -79,7 +82,9 @@ cargo clippy -p ml-kem-demo --all-targets -- -D warnings
 ## Limitations
 
 - Not audited. The crate is a thin wrapper; ML-KEM is RustCrypto's.
-- No known-answer tests yet: they come in FAM-51 with the ACVP vectors.
+- Encapsulation and decapsulation known-answer tests call `ml-kem` directly for two inputs the
+  public API refuses on purpose: a fixed message `m`, and decapsulation keys in the expanded form
+  NIST's vectors use. Key generation and the encapsulation key check go through this crate's code.
 - The caller owns the decapsulation key seed and the shared key. Both are zeroized when the
   returned values are dropped, but copies the caller makes are not.
 - Constant-time behavior is whatever `ml-kem` provides on each target.
